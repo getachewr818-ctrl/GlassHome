@@ -272,7 +272,14 @@ class MainActivity : Activity() {
         }
         applyClock()
         clockBlock.addView(clock)
-        clockBlock.addView(tv("Sunday, 29 November", 13f, 225, true).apply { setPadding(dp(2), dp(1), 0, 0) })
+        clockBlock.addView(TextClock(this).apply {
+            format12Hour = "EEEE, d MMMM"
+            format24Hour = "EEEE, d MMMM"
+            textSize = 13f
+            setTextColor(Color.argb(225, 255, 255, 255))
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(2), dp(1), 0, 0)
+        })
         header.addView(clockBlock, LinearLayout.LayoutParams(dp(205), WRAP_CONTENT))
         weather = tv("22°C Clear · Addis Ababa", 13f, 255, true).apply {
             gravity = Gravity.CENTER
