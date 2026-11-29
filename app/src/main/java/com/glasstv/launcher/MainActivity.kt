@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private lateinit var allRow: LinearLayout
 
     private val presets = listOf(
+        "Redeit Sunset" to listOf("#08070D", "#35102F", "#8E174C", "#C51B48"),
         "Midnight Aurora" to listOf("#070B1E", "#2A1B5E", "#0B5D70"),
         "Deep Ocean" to listOf("#02070F", "#0A2A4A", "#136F8F"),
         "Crimson Dusk" to listOf("#0E0509", "#4A1230", "#A33A3A"),
@@ -251,117 +252,94 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
+            clipToPadding = false
+            setPadding(dp(34), dp(16), dp(34), dp(14))
         }
-
-        val sidebar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(18), dp(12), dp(14))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.rgb(23, 21, 45))
-            }
-        }
-        sidebar.addView(tv("◈", 28f, 255, true).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(190, 165, 255))
-            setPadding(0, dp(4), 0, dp(4))
-        })
-        sidebar.addView(tv("GlassHome", 15f, 255, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(24))
-        })
-        listOf("Home", "Apps", "Movies", "TV Shows", "Games", "Settings").forEachIndexed { index, name ->
-            sidebar.addView(navItem(name, index == 0) {
-                when (name) {
-                    "Settings" -> openSettings()
-                    "Apps" -> scroll.smoothScrollTo(0, allRow.top)
-                    "Home" -> scroll.smoothScrollTo(0, 0)
-                    else -> Toast.makeText(this, "$name section coming soon", Toast.LENGTH_SHORT).show()
-                }
-            }, lp(MATCH_PARENT, WRAP_CONTENT, t = 4))
-        }
-        sidebar.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        sidebar.addView(navItem("Power") { dialog().setTitle("Power").setItems(arrayOf("Android system settings", "Restart launcher")) { _, i ->
-            if (i == 0) safeStart(Intent(Settings.ACTION_SETTINGS)) else refresh()
-        }.show() })
-        root.addView(sidebar, LinearLayout.LayoutParams(dp(112), MATCH_PARENT).apply {
-            setMargins(dp(12), dp(12), dp(12), dp(12))
-        })
-
-        val main = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(14), dp(22), dp(8))
+            clipChildren = false
+            setPadding(0, 0, 0, dp(12))
         }
-        val brand = tv("GLASSHOME", 13f, 240, true).apply { letterSpacing = 0.12f }
-        header.addView(brand)
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val searchBar = tv("⌕  Search movies, apps and more", 13f, 170, false).apply {
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(Color.rgb(35, 32, 58))
-            }
-        }
-        glassify(searchBar, 22, { openSearch() }, scale = 1.02f)
-        header.addView(searchBar, lp(dp(230), WRAP_CONTENT, r = 14))
-        weather = tv("◉", 16f, 220, false).apply { gravity = Gravity.CENTER }
-        header.addView(weather, lp(dp(34), WRAP_CONTENT, r = 8))
-        val settingsBtn = tv("⚙", 18f, 230, false).apply { gravity = Gravity.CENTER }
-        glassify(settingsBtn, 18, { openSettings() }, scale = 1.05f)
-        header.addView(settingsBtn, lp(dp(34), dp(34), r = 8))
-        val notify = tv("♧", 17f, 230, false).apply { gravity = Gravity.CENTER }
-        glassify(notify, 18, { Toast.makeText(this, "No new notifications", Toast.LENGTH_SHORT).show() })
-        header.addView(notify, lp(dp(34), dp(34), r = 18))
+        val clockBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         clock = TextClock(this).apply {
-            textSize = 17f
+            textSize = 38f
             setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
         }
         applyClock()
-        header.addView(clock, lp(WRAP_CONTENT, WRAP_CONTENT, l = 18))
-        main.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            clipChildren = false
-            clipToPadding = false
+        clockBlock.addView(clock)
+        clockBlock.addView(tv("Sunday, 29 November", 13f, 225, true).apply { setPadding(dp(2), dp(1), 0, 0) })
+        header.addView(clockBlock, LinearLayout.LayoutParams(dp(205), WRAP_CONTENT))
+        weather = tv("22°C Clear · Addis Ababa", 13f, 255, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(100, 150, 125, 210), Color.argb(65, 180, 70, 145))).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(150, 225, 205, 255))
+            }
         }
+        header.addView(weather, lp(WRAP_CONTENT, WRAP_CONTENT, l = 8, r = 18))
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val searchBar = tv("⌕  Search apps or the web", 14f, 255, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(75, 135, 65, 150), Color.argb(90, 190, 35, 115))).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(175, 240, 210, 255))
+            }
+        }
+        glassify(searchBar, 28, { openSearch() }, scale = 1.025f)
+        header.addView(searchBar, lp(dp(300), WRAP_CONTENT, r = 12))
+        val settingsBtn = tv("Settings", 14f, 255, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(Color.argb(185, 220, 205, 245))
+                setStroke(dp(1), Color.WHITE)
+            }
+            setTextColor(Color.rgb(36, 23, 53))
+        }
+        glassify(settingsBtn, 28, { openSettings() }, scale = 1.035f)
+        header.addView(settingsBtn, lp(WRAP_CONTENT, WRAP_CONTENT, r = 2))
+        root.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipChildren = false; clipToPadding = false }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
-            setPadding(dp(4), dp(8), dp(22), dp(26))
+            clipToPadding = false
+            setPadding(0, dp(8), 0, dp(24))
         }
         scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        main.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(main, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         val screen = FrameLayout(this)
         bg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         screen.addView(bg, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         screen.addView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         setContentView(screen)
-
         featured = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(18), dp(24), dp(18))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(53, 44, 91), Color.rgb(24, 28, 58), Color.rgb(11, 20, 39))).apply {
-                cornerRadius = dp(20).toFloat()
+            setPadding(dp(30), dp(22), dp(30), dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(170, 80, 70, 145), Color.argb(155, 145, 55, 145), Color.argb(170, 190, 30, 100))).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(190, 225, 205, 255))
             }
         }
-        glassify(featured, 20, { featuredApp?.let { launch(it) } }, null, 1.015f)
-        content.addView(featured, lp(MATCH_PARENT, dp(166), t = 6))
-        title("Your apps")
+        glassify(featured, 28, { featuredApp?.let { launch(it) } }, null, 1.012f)
+        content.addView(featured, lp(MATCH_PARENT, dp(188), t = 6))
+        title("Favorites")
         favRow = addRow()
-        title("Continue watching")
+        title("Recently used")
         recentRow = addRow()
-        title("All apps")
-        allRow = addRow()
+        allRow = LinearLayout(this)
     }
 
     private fun greeting(): String {
@@ -371,25 +349,27 @@ class MainActivity : Activity() {
 
     private fun fillFeatured() {
         featured.removeAllViews()
-        featured.addView(tv("GLASSHOME SPOTLIGHT", 10f, 180, true).apply { letterSpacing = 0.18f })
-        featured.addView(tv("YOUR ENTERTAINMENT.\nALL IN ONE PLACE.", 27f, 255, true).apply {
-            setPadding(0, dp(8), 0, dp(6))
-        })
-        featured.addView(tv(featuredApp?.let { "Jump back into ${it.label}" } ?: "Discover apps ready to explore", 13f, 190, false))
-        val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val watch = tv("▶  Open now", 12f, 255, true).apply {
-            setPadding(dp(16), dp(9), dp(16), dp(9))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(Color.rgb(190, 164, 255))
-            }
-            setTextColor(Color.rgb(25, 20, 42))
-            isFocusable = true
-            setOnClickListener { featuredApp?.let { launch(it) } ?: openSearch() }
+        val app = featuredApp
+        if (app != null) {
+            featured.addView(ImageView(this).apply {
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(92), dp(92)).apply { rightMargin = dp(26) })
+        } else {
+            featured.addView(tv("◈", 48f, 255, true).apply {
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(120, 220, 240))
+            }, LinearLayout.LayoutParams(dp(92), dp(92)).apply { rightMargin = dp(26) })
         }
-        actions.addView(watch)
-        actions.addView(tv("   ✦  A better way to watch", 11f, 185, false))
-        featured.addView(actions, lp(WRAP_CONTENT, WRAP_CONTENT, t = 12))
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        details.addView(tv("${greeting().uppercase()}  ·  CONTINUE", 11f, 245, true).apply { letterSpacing = 0.12f })
+        details.addView(tv(app?.label ?: "Welcome to Redeit OS", 27f, 255, true).apply { setPadding(0, dp(5), 0, dp(4)) })
+        details.addView(tv(
+            if (app != null) "Press OK to open  ·  Menu button for settings"
+            else "Open an app to see it here  ·  Hold OK to pin favorites",
+            13f, 235, true
+        ))
+        featured.addView(details, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
     }
 
     private fun appAccent(a: AppEntry): Int {
@@ -499,7 +479,6 @@ class MainActivity : Activity() {
         fillFeatured()
         fill(favRow, favs, "Hold OK on any app to pin it here")
         fill(recentRow, recents.take(10), "Apps you open will appear here")
-        fill(allRow, apps, "No apps found")
         if (currentFocus == null) featured.requestFocus()
     }
 
