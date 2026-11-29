@@ -342,6 +342,8 @@ class MainActivity : Activity() {
         }
         glassify(featured, 28, { featuredApp?.let { launch(it) } }, null, 1.012f)
         content.addView(featured, lp(MATCH_PARENT, dp(188), t = 6))
+        title("All Apps")
+        allRow = addRow()
         title("Favorites")
         favRow = addRow()
         title("Recently used")
@@ -484,6 +486,7 @@ class MainActivity : Activity() {
         val favs = getList("fav").mapNotNull { byPkg[it] }
         featuredApp = recents.firstOrNull() ?: apps.firstOrNull()
         fillFeatured()
+        fill(allRow, apps, "No launchable apps found on this TV")
         fill(favRow, favs, "Hold OK on any app to pin it here")
         fill(recentRow, recents.take(10), "Apps you open will appear here")
         if (currentFocus == null) featured.requestFocus()
