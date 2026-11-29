@@ -3,6 +3,7 @@ package com.glasstv.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.SearchManager
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
@@ -21,6 +22,7 @@ import android.graphics.drawable.StateListDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -96,13 +98,55 @@ class MainActivity : Activity() {
 
     private fun showRedeitStartup() {
         val host = findViewById<FrameLayout>(android.R.id.content)
-        val splash = RedeitStartupView(this)
+        val splash = RedeitStartupView(this).apply {
+            alpha = 0f
+            isClickable = true
+        }
         host.addView(splash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        splash.bringToFront()
+        splash.animate().alpha(1f).setDuration(350L).start()
+        host.invalidate()
+
         ui.postDelayed({
-            splash.animate().alpha(0f).setDuration(420).withEndAction {
+            splash.animate().alpha(0f).setDuration(450L).withEndAction {
                 host.removeView(splash)
+                requestDefaultHomeIfNeeded()
             }.start()
-        }, 3250L)
+        }, 3600L)
+    }
+
+    private fun requestDefaultHomeIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            if (roleManager != null && !roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                try {
+                    startActivityForResult(
+                        roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
+                        77
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Open Android Home settings and choose Redeit OS", Toast.LENGTH_LONG).show()
+                    safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
+                }
+            }
+        } else {
+            try {
+                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Choose Redeit OS in your Home app settings", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun openRedeitHomeNow() {
+        try {
+            val homeIntent = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(homeIntent)
+        } catch (_: Exception) {
+            recreate()
+        }
     }
 
     override fun onResume() {
@@ -129,6 +173,15 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 77) {
+            if (resultCode == RESULT_OK) {
+                // Android has assigned Redeit OS as HOME; switch to the HOME entry immediately.
+                ui.postDelayed({ openRedeitHomeNow() }, 180L)
+            } else {
+                Toast.makeText(this, "Redeit OS is installed. You can set it as Home later in Android Home settings.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val uri = data?.data
         if (requestCode == 42 && resultCode == RESULT_OK && uri != null) {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
