@@ -6,6 +6,12 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.os.SystemClock
 import android.graphics.Color
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -85,6 +91,18 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences("glass", MODE_PRIVATE)
         buildUi()
         applyWallpaper()
+        showRedeitStartup()
+    }
+
+    private fun showRedeitStartup() {
+        val host = findViewById<FrameLayout>(android.R.id.content)
+        val splash = RedeitStartupView(this)
+        host.addView(splash, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        ui.postDelayed({
+            splash.animate().alpha(0f).setDuration(420).withEndAction {
+                host.removeView(splash)
+            }.start()
+        }, 3250L)
     }
 
     override fun onResume() {
@@ -554,5 +572,119 @@ class MainActivity : Activity() {
                 ui.post { weather.text = "Weather unavailable" }
             }
         }
+    }
+}
+
+/**
+ * Lightweight, canvas-rendered Redeit OS startup animation.
+ * It is shown by the launcher after Android has completed its own boot.
+ */
+private class RedeitStartupView(context: android.content.Context) : View(context) {
+    private val startedAt = SystemClock.uptimeMillis()
+    private val density = resources.displayMetrics.density
+    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        textSize = 46f * density
+        setShadowLayer(18f * density, 0f, 0f, Color.rgb(30, 135, 255))
+    }
+    private val extrusionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        textSize = 46f * density
+        color = Color.rgb(12, 48, 93)
+    }
+    private val versionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = 14f * density
+        letterSpacingCompat()
+        color = Color.rgb(190, 216, 245)
+    }
+    private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textSize = 10f * density
+        color = Color.argb(150, 190, 211, 239)
+    }
+    private val particlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(118, 194, 255)
+        setShadowLayer(7f * density, 0f, 0f, Color.rgb(40, 135, 255))
+    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.4f * density
+    }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun Paint.letterSpacingCompat() { /* text spacing is intentionally handled by centered layout */ }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val elapsed = (SystemClock.uptimeMillis() - startedAt).coerceAtLeast(0L)
+        val t = (elapsed / 3500f).coerceIn(0f, 1f)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cx = w / 2f
+        val cy = h / 2f
+
+        canvas.drawColor(Color.rgb(3, 7, 18))
+        glowPaint.shader = RadialGradient(
+            cx, cy, w * 0.62f,
+            intArrayOf(Color.rgb(13, 54, 105), Color.rgb(7, 21, 46), Color.rgb(3, 7, 18)),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, glowPaint)
+        glowPaint.shader = null
+
+        // A slow camera push gives the logo a cinematic reveal.
+        val cameraScale = 0.94f + 0.06f * (1f - Math.pow((1f - t).toDouble(), 2.0).toFloat())
+        canvas.save()
+        canvas.scale(cameraScale, cameraScale, cx, cy)
+
+        // Soft orbiting particles.
+        for (i in 0 until 34) {
+            val phase = i * 0.73f
+            val px = cx + (Math.sin((elapsed * 0.00042 + phase).toDouble()).toFloat() * w * (0.18f + (i % 5) * 0.035f))
+            val py = cy + (Math.cos((elapsed * 0.00031 + phase * 1.7).toDouble()).toFloat() * h * (0.12f + (i % 4) * 0.035f))
+            particlePaint.alpha = 65 + ((i * 17 + elapsed / 13).toInt() % 150)
+            val radius = (1.0f + (i % 3) * 0.55f) * density
+            canvas.drawCircle(px, py, radius, particlePaint)
+        }
+
+        // Expanding water-like rings behind the wordmark.
+        for (i in 0 until 3) {
+            val phase = ((elapsed / 1050f + i / 3f) % 1f)
+            val radius = (34f + phase * 145f) * density
+            ringPaint.alpha = (95f * (1f - phase)).toInt()
+            ringPaint.color = Color.rgb(76, 169, 255)
+            canvas.drawCircle(cx, cy - 5f * density, radius, ringPaint)
+        }
+
+        val baseline = cy + 9f * density
+        val word = "Redeit OS"
+
+        // Extruded layers create a compact 3D depth effect.
+        for (layer in 9 downTo 1) {
+            extrusionPaint.alpha = 230 - layer * 10
+            canvas.drawText(word, cx + layer * 0.72f * density, baseline + layer * 0.9f * density, extrusionPaint)
+        }
+
+        val sweep = -w * 0.35f + (w * 1.7f * (elapsed / 2850f).coerceIn(0f, 1f))
+        titlePaint.shader = LinearGradient(
+            sweep - 115f * density, 0f, sweep + 115f * density, 0f,
+            intArrayOf(Color.rgb(115, 190, 255), Color.WHITE, Color.rgb(92, 166, 255)),
+            floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawText(word, cx, baseline, titlePaint)
+        titlePaint.shader = null
+
+        versionPaint.alpha = (255f * (t.coerceAtMost(1f))).toInt()
+        canvas.drawText("VERSION 1.1", cx, baseline + 39f * density, versionPaint)
+        smallPaint.alpha = (150f * (t.coerceAtMost(1f))).toInt()
+        canvas.drawText("STARTING YOUR EXPERIENCE", cx, baseline + 68f * density, smallPaint)
+
+        canvas.restore()
+        if (elapsed < 3500L) postInvalidateDelayed(16L)
     }
 }
