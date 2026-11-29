@@ -348,7 +348,6 @@ class MainActivity : Activity() {
         favRow = addRow()
         title("Recently used")
         recentRow = addRow()
-        allRow = LinearLayout(this)
     }
 
     private fun greeting(): String {
