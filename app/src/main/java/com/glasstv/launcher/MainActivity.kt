@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -119,22 +120,28 @@ class MainActivity : Activity() {
     private fun requestDefaultHomeIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = getSystemService(RoleManager::class.java)
-            if (roleManager != null && !roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) return
                 try {
-                    startActivityForResult(
-                        roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
-                        77
-                    )
+                    startActivityForResult(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME), 77)
+                    return
                 } catch (_: Exception) {
-                    Toast.makeText(this, "Open Android Home settings and choose Redeit OS", Toast.LENGTH_LONG).show()
-                    safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
+                    // Some Android TV builds expose the role but do not implement its request UI.
                 }
             }
-        } else {
+        }
+        openHomeSelection()
+    }
+
+    private fun openHomeSelection() {
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (_: Exception) {
             try {
-                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                val chooseHome = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                startActivity(chooseHome)
             } catch (_: Exception) {
-                Toast.makeText(this, "Choose Redeit OS in your Home app settings", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "This TV does not expose a Home-app chooser. Open Android Settings and look for Home app / Launcher.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -175,11 +182,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 77) {
-            if (resultCode == RESULT_OK) {
-                // Android has assigned Redeit OS as HOME; switch to the HOME entry immediately.
+            val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+            if (resultCode == RESULT_OK && roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true) {
                 ui.postDelayed({ openRedeitHomeNow() }, 180L)
             } else {
-                Toast.makeText(this, "Redeit OS is installed. You can set it as Home later in Android Home settings.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Home selection was not saved. Choose Redeit OS and select Always if your TV offers that option.", Toast.LENGTH_LONG).show()
+                ui.postDelayed({ openHomeSelection() }, 350L)
             }
             return
         }
@@ -463,16 +471,33 @@ class MainActivity : Activity() {
     private fun getList(key: String) = (prefs.getString(key, "") ?: "").split(",").filter { it.isNotEmpty() }
     private fun putList(key: String, l: List<String>) = prefs.edit().putString(key, l.joinToString(",")).apply()
 
+    @Suppress("DEPRECATION")
     private fun loadApps() {
         val pm = packageManager
         val map = LinkedHashMap<String, AppEntry>()
-        for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
-            val q = Intent(Intent.ACTION_MAIN).addCategory(cat)
-            for (ri in pm.queryIntentActivities(q, 0)) {
-                val pkg = ri.activityInfo.packageName
-                if (pkg == packageName || map.containsKey(pkg)) continue
-                val intent = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: continue
-                map[pkg] = AppEntry(pkg, ri.loadLabel(pm).toString(), ri.loadIcon(pm), intent)
+        val categories = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+        for (cat in categories) {
+            val query = Intent(Intent.ACTION_MAIN).addCategory(cat)
+            val matches = try {
+                pm.queryIntentActivities(query, PackageManager.MATCH_ALL)
+            } catch (_: Exception) {
+                pm.queryIntentActivities(query, 0)
+            }
+            for (ri in matches) {
+                val info = ri.activityInfo ?: continue
+                val pkg = info.packageName
+                val activityName = info.name ?: continue
+                val key = "$pkg/$activityName"
+                if (pkg == packageName || map.containsKey(pkg) || !info.exported) continue
+                val launchIntent = Intent(Intent.ACTION_MAIN)
+                    .addCategory(cat)
+                    .setClassName(pkg, activityName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    map[pkg] = AppEntry(pkg, ri.loadLabel(pm).toString(), ri.loadIcon(pm), launchIntent)
+                } catch (_: Exception) {
+                    // Ignore stale or non-launchable package entries.
+                }
             }
         }
         apps = map.values.sortedBy { it.label.lowercase() }
