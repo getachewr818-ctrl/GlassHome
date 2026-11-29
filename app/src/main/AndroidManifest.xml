@@ -14,7 +14,7 @@
         </intent>
     </queries>
     <application
-        android:label="Glass Home"
+        android:label="Redeit OS"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/ic_launcher"
         android:theme="@style/AppTheme"
