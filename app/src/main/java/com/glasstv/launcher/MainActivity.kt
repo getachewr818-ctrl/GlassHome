@@ -199,7 +199,7 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.rgb(12, 11, 27))
+            setBackgroundColor(Color.TRANSPARENT)
             clipChildren = false
         }
 
@@ -285,7 +285,12 @@ class MainActivity : Activity() {
         scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         main.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         root.addView(main, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-        setContentView(root)
+
+        val screen = FrameLayout(this)
+        bg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        screen.addView(bg, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        screen.addView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        setContentView(screen)
 
         featured = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -622,6 +627,7 @@ private class RedeitStartupView(context: android.content.Context) : View(context
         val t = (elapsed / 3500f).coerceIn(0f, 1f)
         val w = width.toFloat()
         val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
         val cx = w / 2f
         val cy = h / 2f
 
