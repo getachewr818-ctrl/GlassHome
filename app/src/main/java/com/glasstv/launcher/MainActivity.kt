@@ -598,7 +598,6 @@ private class RedeitStartupView(context: android.content.Context) : View(context
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textSize = 14f * density
-        letterSpacingCompat()
         color = Color.rgb(190, 216, 245)
     }
     private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -616,8 +615,6 @@ private class RedeitStartupView(context: android.content.Context) : View(context
         strokeWidth = 1.4f * density
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    private fun Paint.letterSpacingCompat() { /* text spacing is intentionally handled by centered layout */ }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
